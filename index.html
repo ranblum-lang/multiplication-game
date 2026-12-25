@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>אלופת לוח הכפל</title>
+<style>
+body{font-family:Arial;background:#f1f5f9;color:#172033;text-align:center;padding:15px}
+main{max-width:550px;margin:auto}
+section{background:white;padding:22px;border-radius:20px;margin:15px 0}
+h1{color:#2563eb}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+button,input,select{font-size:19px;padding:12px;border-radius:12px;border:1px solid #ccc}
+.pick.on{background:#2563eb;color:white}
+.primary{background:#2563eb;color:white;width:100%;margin-top:15px;border:0}
+.question{font-size:55px;font-weight:bold;margin:25px}
+.hidden{display:none}
+.stats{font-size:22px;line-height:2}
+</style>
+</head>
+<body>
+<main>
+<h1>⭐ אלופת לוח הכפל</h1>
+<p>מתאמנים, משתפרים ומנצחים את השעון!</p>
+
+<section id="setup">
+<input id="player" placeholder="השם שלך" maxlength="20">
+<h3>בחרי משפחות כפל</h3>
+<div class="grid" id="families"></div>
+<h3>משך המשחק</h3>
+<select id="duration">
+<option value="30">30 שניות</option>
+<option value="60" selected>דקה</option>
+<option value="90">דקה וחצי</option>
+<option value="120">2 דקות</option>
+<option value="180">3 דקות</option>
+</select>
+<p id="best"></p>
+<button class="primary" onclick="start()">מתחילים לשחק!</button>
+</section>
+
+<section id="game" class="hidden">
+<h2 id="clock">01:00</h2>
+<div class="question" id="question"></div>
+<input id="answer" type="number" placeholder="התשובה">
+<button class="primary" onclick="submitAnswer()">בדיקה והבא</button>
+<p id="feedback"></p>
+<p>לחצי Enter כדי לעבור לתרגיל הבא</p>
+</section>
+
+<section id="results" class="hidden">
+<h2>🏆 כל הכבוד!</h2>
+<div class="stats">
+<div>תרגילים: <b id="total"></b></div>
+<div>נכונות: <b id="correct"></b></div>
+<div>טעויות: <b id="mistakes"></b></div>
+<div>הצלחה: <b id="percent"></b></div>
+</div>
+<h2 id="record"></h2>
+<div id="review"></div>
+<button class="primary" onclick="again()">משחק חדש</button>
+</section>
+</main>
+
+<script>
+let selected=new Set([2,3,4,5,6,7,8,9]);
+let current=null,answered=0,correct=0,history=[];
+let duration=60,ends=0,timer=null,name='';
+let bests={};
+try{bests=JSON.parse(localStorage.getItem('multBest')||'{}')}catch(e){}
+
+const $=id=>document.getElementById(id);
+for(let n=1;n<=12;n++){
+ let b=document.createElement('button');
+ b.textContent=n;b.className='pick '+(selected.has(n)?'on':'');
+ b.onclick=()=>{
+  if(selected.has(n)){selected.delete(n);b.classList.remove('on')}
+  else{selected.add(n);b.classList.add('on')}
+ };
+ $('families').appendChild(b);
+}
+$('player').oninput=showBest;
+function key(){return name.trim().toLowerCase()||'שחקנית'}
+function showBest(){
+ let k=$('player').value.trim().toLowerCase();
+ $('best').textContent=k&&bests[k]?'השיא האישי: '+bests[k]+' תשובות נכונות':'';
+}
+function newQuestion(){
+ let a=[...selected][Math.floor(Math.random()*selected.size)];
+ let choices=Array.from({length:12},(_,i)=>i+1).filter(b=>!(a>=10&&b>=10));
+ let b=choices[Math.floor(Math.random()*choices.length)];
+ current={a,b,answer:a*b};
+ $('question').textContent=a+' × '+b;
+ $('answer').value='';
+ $('answer').focus();
+}
+function start(){
+ if(!selected.size){alert('בחרי לפחות משפחה אחת');return}
+ name=$('player').value.trim()||'שחקנית';
+ duration=+$('duration').value;
+ answered=0;correct=0;history=[];
+ ends=Date.now()+duration*1000;
+ $('setup').classList.add('hidden');
+ $('results').classList.add('hidden');
+ $('game').classList.remove('hidden');
+ newQuestion();updateClock();
+ timer=setInterval(updateClock,200);
+}
+function updateClock(){
+ let left=Math.max(0,Math.ceil((ends-Date.now())/1000));
+ $('clock').textContent=String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0');
+ if(!left)finish();
+}
+function submitAnswer(){
+ if(!current||Date.now()>=ends)return;
+ let raw=$('answer').value.trim();
+ if(raw===''){$('feedback').textContent='כתבי תשובה';return}
+ let given=Number(raw),ok=given===current.answer;
+ answered++;if(ok)correct++;
+ history.push({...current,given,ok});
+ $('feedback').textContent=ok?'נכון מאוד! ⭐':'התשובה הנכונה: '+current.answer;
+ newQuestion();
+}
+$('answer').addEventListener('keydown',e=>{
+ if(e.key==='Enter'){e.preventDefault();submitAnswer()}
+});
+function finish(){
+ if($('game').classList.contains('hidden'))return;
+ clearInterval(timer);current=null;
+ $('game').classList.add('hidden');
+ $('results').classList.remove('hidden');
+ $('total').textContent=answered;
+ $('correct').textContent=correct;
+ $('mistakes').textContent=answered-correct;
+ $('percent').textContent=answered?Math.round(correct/answered*100)+'%':'0%';
+ let k=key(),old=bests[k]||0;
+ if(correct>old){
+  bests[k]=correct;
+  try{localStorage.setItem('multBest',JSON.stringify(bests))}catch(e){}
+  $('record').textContent='🎉 שיא חדש! '+correct+' תשובות נכונות!';
+ }else{
+  $('record').textContent='השיא האישי: '+old+' | הפעם: '+correct;
+ }
+ $('review').innerHTML='';
+ let wrong=history.filter(x=>!x.ok);
+ if(wrong.length){
+  let h=document.createElement('h3');h.textContent='תרגילים לתרגול נוסף';$('review').appendChild(h);
+  wrong.forEach(x=>{
+   let p=document.createElement('p');
+   p.textContent=x.a+' × '+x.b+' = '+x.answer+' (ענית '+x.given+')';
+   $('review').appendChild(p);
+  });
+ }else $('review').textContent='מדהים! ללא טעויות 🌟';
+}
+function again(){
+ $('results').classList.add('hidden');
+ $('setup').classList.remove('hidden');
+ showBest();
+}
+</script>
+</body>
+</html>
