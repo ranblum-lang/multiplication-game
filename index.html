@@ -98,6 +98,9 @@ for(let b=1;b<=12;b++){
 if(a>=10&&b>=10) continue;
 const item=document.createElement('div');
 item.textContent=a+' × '+b+' = '+(a*b);
+item.style.direction='ltr';
+item.style.unicodeBidi='isolate';
+item.style.textAlign='center';
 item.style.background='#f1f5f9';
 item.style.padding='8px';
 item.style.borderRadius='8px';
