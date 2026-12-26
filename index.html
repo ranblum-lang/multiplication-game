@@ -27,7 +27,7 @@ button,input,select{font-size:19px;padding:12px;border-radius:12px;border:1px so
 <input id="player" placeholder="השם שלך" maxlength="20">
 <h3>בחרי משפחות כפל</h3>
 <div class="grid" id="families"></div>
-<button type="button" onclick="togglePreview()">תצוגה מקדימה</button>
+<button type="button" id="previewButton" onclick="togglePreview()">תצוגה מקדימה</button>
 <div id="preview" class="hidden"></div>
 <h3>משך המשחק</h3>
 <select id="duration">
@@ -70,15 +70,52 @@ let current=null,answered=0,correct=0,history=[];
 let duration=60,ends=0,timer=null,name='';
 let bests={};
 try{bests=JSON.parse(localStorage.getItem('multBest')||'{}')}catch(e){}
-
 const $=id=>document.getElementById(id);
+let previewOpen=false;
+
+function togglePreview(){
+previewOpen=!previewOpen;
+$('preview').classList.toggle('hidden',!previewOpen);
+$('previewButton').textContent=previewOpen?'סגירת תצוגה מקדימה':'תצוגה מקדימה';
+if(previewOpen) renderPreview();
+}
+
+function renderPreview(){
+const area=$('preview');
+area.innerHTML='';
+
+[...selected].sort((a,b)=>a-b).forEach(a=>{
+const title=document.createElement('h3');
+title.textContent='לוח הכפל של '+a;
+area.appendChild(title);
+
+const list=document.createElement('div');
+list.style.display='grid';
+list.style.gridTemplateColumns='repeat(3,1fr)';
+list.style.gap='8px';
+
+for(let b=1;b<=12;b++){
+if(a>=10&&b>=10) continue;
+const item=document.createElement('div');
+item.textContent=a+' × '+b+' = '+(a*b);
+item.style.background='#f1f5f9';
+item.style.padding='8px';
+item.style.borderRadius='8px';
+list.appendChild(item);
+}
+
+area.appendChild(list);
+});
+}
 for(let n=1;n<=12;n++){
  let b=document.createElement('button');
  b.textContent=n;b.className='pick '+(selected.has(n)?'on':'');
- b.onclick=()=>{
-  if(selected.has(n)){selected.delete(n);b.classList.remove('on')}
-  else{selected.add(n);b.classList.add('on')}
- };
+b.onclick=()=>{
+if(selected.has(n)){selected.delete(n);b.classList.remove('on')}
+else{selected.add(n);b.classList.add('on')}
+if(previewOpen) renderPreview();
+};
+ 
  $('families').appendChild(b);
 }
 $('player').oninput=showBest;
@@ -152,7 +189,7 @@ function finish(){
    p.textContent=x.a+' × '+x.b+' = '+x.answer+' (ענית '+x.given+')';
    $('review').appendChild(p);
   });
- }else $('review').textContent='מדהים! ללא טעויות 🌟';
+ }else $('review').textContent=' 🌟';
 }
 function again(){
  $('results').classList.add('hidden');
